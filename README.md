@@ -309,7 +309,7 @@ lightpanda completion zsh > ~/.zfunc/_lightpanda  # with fpath=(~/.zfunc $fpath)
 
 ### Telemetry
 
-By default, Lightpanda collects and sends usage telemetry. This can be disabled by setting an environment variable `LIGHTPANDA_DISABLE_TELEMETRY=true`. You can read Lightpanda's privacy policy at: [https://lightpanda.io/privacy-policy](https://lightpanda.io/privacy-policy).
+Telemetry is disabled in this fork. `isDisabled()` in `src/telemetry/telemetry.zig` always returns `true`, so no usage telemetry is collected or sent, no installation ID is created, and crash reports are never uploaded. There is no environment variable to re-enable it. (Upstream Lightpanda collects telemetry by default and allows disabling it with `LIGHTPANDA_DISABLE_TELEMETRY=true`.)
 
 ### Core dumps
 

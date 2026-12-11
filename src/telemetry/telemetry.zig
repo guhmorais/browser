@@ -9,11 +9,11 @@ const IID_FILE = "iid";
 const Allocator = std.mem.Allocator;
 
 pub fn isDisabled() bool {
-    if (lp.IS_DEBUG or lp.IS_TEST) {
-        return true;
-    }
-
-    return std.c.getenv("LIGHTPANDA_DISABLE_TELEMETRY") != null;
+    // This fork disables telemetry unconditionally: no usage events are
+    // recorded or sent, no installation ID is created, and crash reports
+    // (which also check isDisabled) are never uploaded. There is no
+    // environment variable to re-enable it.
+    return true;
 }
 
 pub const Telemetry = TelemetryT(@import("lightpanda.zig"));

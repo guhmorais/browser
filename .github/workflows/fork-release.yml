@@ -1,0 +1,76 @@
+name: fork release build
+
+# Simplified release workflow for this fork (guhmorais/browser).
+# Unlike upstream's release.yml, this uses only GitHub-hosted runners
+# and publishes the binary to this repository's own Releases, with no
+# third-party runners or cloud credentials. Telemetry is disabled in
+# this fork (see src/telemetry/telemetry.zig).
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/fork-release.yml"
+      - "src/**"
+      - "build.zig"
+      - "build.zig.zon"
+
+permissions:
+  contents: write
+
+jobs:
+  build-linux-x86_64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      ARCH: x86_64
+      OS: linux
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: ./.github/actions/install
+        with:
+          os: linux
+          arch: x86_64
+
+      - name: v8 snapshot
+        run: zig build -Dprebuilt_v8_path=v8/libc_v8.a -Doptimize=fast snapshot_creator -- src/snapshot.bin
+
+      - name: zig build (release)
+        run: zig build -Dsnapshot_path=../../snapshot.bin -Dprebuilt_v8_path=v8/libc_v8.a -Doptimize=fast -Dorderfile=orderfile/lightpanda.ld -Dcpu=x86_64 -Dversion=fork
+
+      - name: Package binary
+        run: |
+          mv zig-out/bin/lightpanda lightpanda-x86_64-linux
+          strip lightpanda-x86_64-linux
+          ./lightpanda-x86_64-linux version
+          sha256sum lightpanda-x86_64-linux > lightpanda-x86_64-linux.sha256
+          ls -lh lightpanda-x86_64-linux*
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lightpanda-x86_64-linux
+          path: |
+            lightpanda-x86_64-linux
+            lightpanda-x86_64-linux.sha256
+          retention-days: 30
+
+      - name: Publish to fork-latest release
+        run: |
+          NOTES="Release build of this fork (telemetry disabled in code) from commit ${GITHUB_SHA}."
+          if gh release view fork-latest >/dev/null 2>&1; then
+            gh release upload fork-latest lightpanda-x86_64-linux lightpanda-x86_64-linux.sha256 --clobber
+            gh release edit fork-latest --notes "$NOTES"
+          else
+            gh release create fork-latest lightpanda-x86_64-linux lightpanda-x86_64-linux.sha256 \
+              --title "Fork build (telemetry disabled)" \
+              --notes "$NOTES" \
+              --prerelease
+          fi
